@@ -1,3 +1,8 @@
+import pkg from '../package.json' with { type: 'json' };
+
+// Vite inlines the JSON import at build time, so the Worker never reads the filesystem at runtime.
+const VERSION = pkg.version;
+
 export const SECURITY_HEADERS = Object.freeze({
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
@@ -12,6 +17,9 @@ function route(request) {
   }
   if (pathname === '/health') {
     return Response.json({ status: 'ok' });
+  }
+  if (pathname === '/version') {
+    return Response.json({ version: VERSION });
   }
   return new Response('Not found', { status: 404 });
 }
