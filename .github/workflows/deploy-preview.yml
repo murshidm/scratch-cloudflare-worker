@@ -30,10 +30,13 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PREVIEW_NAME: ${{ steps.name.outputs.name }}
         run: |
-          out="$(npx cf previews deploy --preview-name "$PREVIEW_NAME" 2>&1 | tee /dev/stderr)"
-          url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev[^[:space:]]*' | tail -n1)"
-          if [ -z "$url" ]; then url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9./-]+' | grep -v 'dash.cloudflare.com' | tail -n1)"; fi
-          if [ -z "$url" ]; then echo "no preview URL found in the cf output" >&2; exit 1; fi
+          status=0
+          out="$(npx cf previews deploy --preview-name "$PREVIEW_NAME" 2>&1)" || status=$?
+          printf '%s\n' "$out"
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          # Only a workers.dev URL counts: error output carries cloudflare.com links that are not the preview.
+          url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' | tail -n1 || true)"
+          if [ -z "$url" ]; then echo "no workers.dev preview URL found in the cf output" >&2; exit 1; fi
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - run: echo '{"preview_url":"${{ steps.deploy.outputs.url }}"}' > output.json
       - uses: actions/upload-artifact@v4

@@ -26,8 +26,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TAG: ${{ inputs.run_id_tag }}
         run: |
-          out="$(npx cf deploy --tag "${TAG:0:25}" 2>&1 | tee /dev/stderr)"
-          url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9./-]+' | grep -v 'dash.cloudflare.com' | tail -n1)"
+          status=0
+          out="$(npx cf deploy --tag "${TAG:0:25}" 2>&1)" || status=$?
+          printf '%s\n' "$out"
+          if [ "$status" -ne 0 ]; then exit "$status"; fi
+          # The deployed URL, never a cloudflare.com link from the output. Empty for a Worker with only custom routes.
+          url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9./-]+' | grep -vE '^https://([a-z0-9-]+\.)*cloudflare\.com' | tail -n1 || true)"
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - run: echo '{"release_url":"${{ steps.deploy.outputs.url }}"}' > output.json
       - uses: actions/upload-artifact@v4
