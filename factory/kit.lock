@@ -28,7 +28,7 @@
     "factory/checks.sh": "f28ae6554f11b0b3922c93ae1d20ce7a38c5a2d3e67734301c94491959982a82",
     "factory/smoke.sh": "95488c40366951ded768c0ea88e5aa0820e1aa6af5e556e2fd8019b622fd8229",
     "factory/skills/review-cloudflare/SKILL.md": "7c61fb09a03de2595e503e0e7f8c7d5e70b982e96be126457f7c0766416f762a",
-    ".github/workflows/deploy-preview.yml": "efae0e0fd9876083d8e7bff6d651507734fb9329744fc6b3222dd60c2bac2dac",
+    ".github/workflows/deploy-preview.yml": "e1918e83474006f4de151499b4b1aa3394c335aa12f1d7b33d6788bc218de68a",
     ".github/workflows/release.yml": "8181332966a1b01a1ae61e374b8f1a1f96be83bebe9a10ea9925b27d7359a0b9"
   }
 }
