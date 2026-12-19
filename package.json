@@ -22,8 +22,5 @@
     "url": "https://github.com/murshidm/scratch-cloudflare-worker/issues"
   },
   "homepage": "https://github.com/murshidm/scratch-cloudflare-worker#readme",
-  "private": "true",
-  "devDependencies": {
-    "wrangler": "^4.176.0"
-  }
+  "private": "true"
 }
