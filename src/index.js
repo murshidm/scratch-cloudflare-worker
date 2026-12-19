@@ -10,7 +10,16 @@ export const SECURITY_HEADERS = Object.freeze({
   'Referrer-Policy': 'no-referrer',
 });
 
+// Only these methods are served; anything else gets 405 before routing, whatever the path.
+export const ALLOWED_METHODS = Object.freeze(['GET', 'HEAD']);
+
 function route(request) {
+  if (!ALLOWED_METHODS.includes(request.method)) {
+    return new Response('Method Not Allowed', {
+      status: 405,
+      headers: { Allow: ALLOWED_METHODS.join(', ') },
+    });
+  }
   const { pathname } = new URL(request.url);
   if (pathname === '/') {
     return new Response('Hello from scratch Cloudflare Worker!');
@@ -35,6 +44,9 @@ function withSecurityHeaders(response) {
 
 export default {
   async fetch(request) {
-    return withSecurityHeaders(await route(request));
+    const response = withSecurityHeaders(await route(request));
+    // HEAD gets the same status and headers as GET but never a body. The Workers runtime would strip it anyway;
+    // doing it here keeps the handler correct when called directly, as the tests do.
+    return request.method === 'HEAD' ? new Response(null, response) : response;
   },
 };

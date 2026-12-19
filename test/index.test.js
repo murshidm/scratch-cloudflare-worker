@@ -67,3 +67,43 @@ test('unknown path 404 sets security headers', async () => {
   const res = await worker.fetch(new Request('http://localhost/nope'));
   assertSecurityHeaders(res);
 });
+
+const ROUTES = ['/', '/health', '/version'];
+const DISALLOWED_METHODS = ['POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'];
+
+for (const method of DISALLOWED_METHODS) {
+  for (const path of [...ROUTES, '/nope']) {
+    test(`${method} ${path} returns 405 with Allow and security headers`, async () => {
+      const res = await worker.fetch(new Request(`http://localhost${path}`, { method }));
+      assert.strictEqual(res.status, 405);
+      assert.strictEqual(res.headers.get('allow'), 'GET, HEAD');
+      assert.strictEqual(await res.text(), 'Method Not Allowed');
+      assertSecurityHeaders(res);
+    });
+  }
+}
+
+for (const path of ROUTES) {
+  test(`GET ${path} still returns 200`, async () => {
+    const res = await worker.fetch(new Request(`http://localhost${path}`, { method: 'GET' }));
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.headers.get('allow'), null);
+  });
+
+  test(`HEAD ${path} returns 200 with headers and no body`, async () => {
+    const get = await worker.fetch(new Request(`http://localhost${path}`));
+    const res = await worker.fetch(new Request(`http://localhost${path}`, { method: 'HEAD' }));
+    assert.strictEqual(res.status, 200);
+    assert.strictEqual(res.body, null);
+    assert.strictEqual(await res.text(), '');
+    assert.strictEqual(res.headers.get('content-type'), get.headers.get('content-type'));
+    assertSecurityHeaders(res);
+  });
+}
+
+test('HEAD unknown path returns 404 with no body', async () => {
+  const res = await worker.fetch(new Request('http://localhost/nope', { method: 'HEAD' }));
+  assert.strictEqual(res.status, 404);
+  assert.strictEqual(res.body, null);
+  assertSecurityHeaders(res);
+});

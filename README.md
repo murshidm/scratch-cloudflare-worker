@@ -4,6 +4,8 @@ Minimal Cloudflare Worker used to validate the Factory Kit. Temporary test proje
 
 - `/` returns `Hello from scratch Cloudflare Worker!`
 - `/health` returns `{"status":"ok"}`
+- `/version` returns `{"version":"<package.json version>"}`
+- Methods other than GET and HEAD return `405 Method Not Allowed` with `Allow: GET, HEAD`
 
 ## Local development
 ```bash
