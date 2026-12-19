@@ -1,6 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import worker from '../src/index.js';
+
+// Read package.json from disk rather than reusing the source's import, so the test checks the real file.
+const PACKAGE_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 
 // Expected values are written out here, not imported, so a change to the source can't silently pass.
 const EXPECTED_SECURITY_HEADERS = {
@@ -36,6 +40,19 @@ test('/health returns ok', async () => {
 
 test('/health sets security headers', async () => {
   const res = await worker.fetch(new Request('http://localhost/health'));
+  assertSecurityHeaders(res);
+  assert.match(res.headers.get('content-type'), /^application\/json/);
+});
+
+test('/version returns the package.json version', async () => {
+  const res = await worker.fetch(new Request('http://localhost/version'));
+  assert.strictEqual(res.status, 200);
+  assert.match(PACKAGE_VERSION, /^\d+\.\d+\.\d+/);
+  assert.deepStrictEqual(await res.json(), { version: PACKAGE_VERSION });
+});
+
+test('/version sets security headers', async () => {
+  const res = await worker.fetch(new Request('http://localhost/version'));
   assertSecurityHeaders(res);
   assert.match(res.headers.get('content-type'), /^application\/json/);
 });
