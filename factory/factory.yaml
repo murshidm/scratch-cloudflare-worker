@@ -1,0 +1,156 @@
+schemaVersion: "0.2.0"
+name: scratch-cloudflare-worker-factory
+description: Builds GitHub issues into merged, verified and released changes.
+codeForges: [ github ]
+repositories:
+  - owner: murshidm
+    name: scratch-cloudflare-worker
+
+workerDefaults:
+  harness:
+    type: claude-code
+    model: claude-sonnet-5-5
+
+x-kit:
+  version: "1"
+  baseBranch: main
+  mergeMethod: squash
+  intake: { mode: poll, match: label, value: factory, interval: 3m }
+  labels:
+    {
+      needsInfo: "factory:needs-info",
+      needsHuman: "factory:needs-human",
+      release: release
+    }
+  limits: { concurrency: 2, maxRounds: 3, maxNewJobsPerDay: 10, maxUsdPerJob: 15 }
+  pauseFile: factory/PAUSE
+  protectedPaths: [ factory/, .github/workflows/ ]
+  ports: { base: 5100, step: 10 }
+  routing:
+    low: { model: claude-haiku-5-5, skills: [ review-code, review-cloudflare ] }
+    medium: { model: claude-sonnet-5-5, skills: [ review-code, review-cloudflare ] }
+    high: { model: claude-opus-5-5, skills: [ review-code, review-cloudflare ] }
+  surfaces:
+    ui: [ review-ux, review-ui ]
+    security: [ review-security ]
+    data: [ review-migrations ]
+  commands:
+    checks: ./factory/checks.sh
+    preview: factory-kit ci deploy-preview.yml -f ref={branch}
+    smoke: ./factory/smoke.sh {preview_url}
+    publish: factory-kit ci release.yml -f ref={merge_sha}
+    dev: npx cf dev -- --port {port}
+  cloudflare:
+    preview: previews
+    cli: cf
+
+blueprint:
+  worker: foreman
+  start: { to: triage }
+  stages:
+    triage:
+      worker: triager
+      prompt: { file: stages/triage.md }
+      outputs: intake.md with decision (accept | needs-info | reject), risk (low |
+        medium | high), surfaces, rescoped ask.
+      gates:
+        needs_info:
+          when: The decision is needs-info.
+          prompt: Answer the questions the factory posted on the issue.
+          outputs: The issue author's reply.
+      to:
+        - { stage: triage, when: The needs_info gate was answered. }
+        - { stage: end, when: The decision is reject. }
+        - {
+            stage: spec,
+            when: "The decision is accept and risk is medium or high, or the design is not
+              obvious."
+          }
+        - {
+            stage: build,
+            when: "The decision is accept, risk is low and the design is obvious."
+          }
+
+    spec:
+      worker: task-worker
+      prompt: { file: stages/spec.md }
+      inputs: intake.md
+      outputs: spec.md with acceptance criteria and a verification plan.
+      gates:
+        spec_signoff:
+          when: The spec changes a database schema, a public API or an auth flow.
+          prompt: Read spec.md and approve it or ask for changes.
+          outputs: "'approve', or 'revise' with feedback."
+      to:
+        - { stage: spec, when: The spec_signoff gate returned 'revise'. }
+        - { stage: build, when: The spec is ready. }
+
+    build:
+      worker: task-worker
+      prompt: { file: stages/build.md }
+      inputs: intake.md, spec.md if present, the last round's failing check log and
+        review files.
+      outputs: Commits pushed to the job branch, a draft PR that closes the issue,
+        build.md.
+      x-kit: { run: checks, pass: review, fail: build }
+      to:
+        - { stage: build, when: Checks failed. }
+        - { stage: review, when: Checks passed. }
+
+    review:
+      worker: reviewer
+      prompt: { file: stages/review.md }
+      inputs: spec.md or intake.md, the PR diff, build.md.
+      outputs: review.md with PASS or CHANGES and findings per checklist.
+      to:
+        - { stage: build, when: The verdict is CHANGES. }
+        - { stage: deploy-preview, when: The verdict is PASS. }
+
+    deploy-preview:
+      worker: foreman
+      prompt: Trigger the preview deploy and record its URL.
+      outputs: preview.md with the preview URL and the workflow run link.
+      x-kit: { agent: false, run: preview, pass: verify, fail: build }
+      to:
+        - { stage: verify, when: The preview deployed. }
+        - { stage: build, when: The preview deploy failed. }
+
+    verify:
+      worker: reviewer
+      prompt: { file: stages/verify.md }
+      inputs: preview.md, spec.md or intake.md.
+      outputs: verify.md with smoke results and what was checked on the preview.
+      x-kit: { run: smoke, fail: build }
+      gates:
+        merge_signoff:
+          when: Risk is high, or surfaces include security or data.
+          prompt: Check the preview and the PR, then approve or ask for changes.
+          outputs: "'approve', or 'revise' with feedback."
+      to:
+        - {
+            stage: build,
+            when: "Smoke checks failed, verification found a defect, or the gate returned
+              'revise'."
+          }
+        - { stage: merge, when: Verified. }
+
+    merge:
+      worker: foreman
+      prompt: Sync the branch with the base, re-run checks, merge the PR.
+      outputs: The merge commit SHA.
+      x-kit: { agent: false, run: checks, action: merge, fail: build }
+      to:
+        - { stage: publish, when: The issue has the release label. }
+        - { stage: end, when: Merged and no release was asked for. }
+        - { stage: build, when: Checks failed after syncing with the base. }
+
+    publish:
+      worker: foreman
+      prompt: Trigger the release workflow and report the result on the issue.
+      outputs: The release workflow run link and its result.
+      x-kit: { agent: false, run: publish }
+      gates:
+        release_signoff:
+          prompt: Approve publishing this release to production.
+          outputs: "'approve' or 'hold'."
+      to: end

@@ -1,0 +1,34 @@
+{
+  "kitVersion": "0.1.0",
+  "preset": "production",
+  "profile": "cloudflare",
+  "options": {
+    "repo": "murshidm/scratch-cloudflare-worker",
+    "cloudflarePreview": "previews",
+    "cloudflareCli": "cf"
+  },
+  "files": {
+    "factory/factory.yaml": "8818ebddae3d97292773ce05ca05fc359ebd823820ec44be62d696f04e4c12c6",
+    "factory/workers/foreman/worker.md": "3737e322e2de4aebb13ba3f6961bafe3da08ce60e8583ca3701c34fe88ca05e6",
+    "factory/workers/reviewer/worker.md": "276510dad334f322dced2148e116d8aa9cf86dc770f9231265b005d99540b20b",
+    "factory/workers/task-worker/worker.md": "48e77584d51a0d61181a543fe13a775f70572f2501b733ee36d928fe44ef44e0",
+    "factory/workers/triager/worker.md": "f300c016d8c6611bc9ecb9c35db912eda7fb3b7c81b71d7900aed36d89e2e8c5",
+    "factory/stages/build.md": "2888d605420bb947d74c4969355b9477b0121f07dac97698736f2015dd930741",
+    "factory/stages/review.md": "a1f926da7c69c675c10d9c031a662c25944993af2ce82e666b70d47c665313f4",
+    "factory/stages/spec.md": "b74c6d2d48edfaa6cd035708b5a5e4df8030d1e43df3ee53faf697b078b26887",
+    "factory/stages/triage.md": "7fc078e17715a219380df872891501549fab42bb351b4955c739314994f844d8",
+    "factory/stages/verify.md": "19048b3130ec2956c612a501e2e7ad02ba26c9938825d1c7f60b096d4fef4f76",
+    "factory/skills/review-code/SKILL.md": "a8f9a0c21f8856bda9852cb6f701faae85d16bcfe39ba6efc3bc141cadf4d1b2",
+    "factory/skills/review-migrations/SKILL.md": "ee5ab22529239744f278a0373c879b36dd195a03a004eb576bfb4b23855c39c4",
+    "factory/skills/review-security/SKILL.md": "3ac63a71239636c860970a6edc234031006d9cdf081712aca12c766c6099f2d1",
+    "factory/skills/review-ui/SKILL.md": "efe2e3da77e9a7bfadb7ef7090595a9c939df45e62d0da4bd921148925be3517",
+    "factory/skills/review-ux/SKILL.md": "c81018980d5e29d35b55a69f7a3bab3ffbb13c0fef17b6c3f0ab1f7558f00c9a",
+    "factory/automations/github-intake/automation.md": "32f6046e42cb7d3dbd2f0109b54b95470cff21d7fa7c36b4b57e78dbc52285d8",
+    "factory/dashboard.html": "ca6325908780dcbb62b4e5385667c17823829664f8e406143ce6ff7e4db442ce",
+    "factory/checks.sh": "f28ae6554f11b0b3922c93ae1d20ce7a38c5a2d3e67734301c94491959982a82",
+    "factory/smoke.sh": "95488c40366951ded768c0ea88e5aa0820e1aa6af5e556e2fd8019b622fd8229",
+    "factory/skills/review-cloudflare/SKILL.md": "7c61fb09a03de2595e503e0e7f8c7d5e70b982e96be126457f7c0766416f762a",
+    ".github/workflows/deploy-preview.yml": "6e2b7ae871882b07240689563a1b9f0b4433a2427307e242f853ad7c8843634d",
+    ".github/workflows/release.yml": "849f9be52b7cb6feaaeede0612bbc1fdec28b47786599b5a87ec453dce2ec979"
+  }
+}

@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2430; --muted: #687385; --line: #e3e6eb;
+    --accent: #2f6feb; --ok: #1f883d; --bad: #cf222e; --warn: #9a6700; --chip: #eef1f5;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1216; --panel: #171b21; --ink: #e6e9ee; --muted: #9aa4b2; --line: #2a3038;
+      --accent: #6ea0ff; --ok: #3fb950; --bad: #f85149; --warn: #d29922; --chip: #222831; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); }
+  header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; padding: 16px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 17px; margin: 0; }
+  header .repo { color: var(--muted); }
+  .totals { display: flex; gap: 20px; margin-left: auto; }
+  .total b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .total span { color: var(--muted); font-size: 12px; }
+  .board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 12px; padding: 16px 20px; overflow-x: auto; align-items: start; }
+  .col { background: transparent; min-width: 0; }
+  .col h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; display: flex; justify-content: space-between; }
+  .col h2 .n { font-variant-numeric: tabular-nums; }
+  .col.special h2 { color: var(--ink); }
+  .col .sub { font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: normal; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; }
+  .card:hover, .card:focus-visible { border-color: var(--accent); outline: none; }
+  .card .t { font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .card .meta { display: flex; flex-wrap: wrap; gap: 4px 10px; color: var(--muted); font-size: 12px; }
+  .card .sum { color: var(--muted); font-size: 12px; margin-top: 6px; overflow-wrap: anywhere; }
+  .card a { color: var(--accent); text-decoration: none; }
+  .pill { display: inline-block; padding: 0 6px; border-radius: 10px; background: var(--chip); font-size: 11px; }
+  .risk-high { color: var(--bad); } .risk-medium { color: var(--warn); } .risk-low { color: var(--ok); }
+  .rounds { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 6px; }
+  .chip { font-size: 10px; padding: 0 5px; border-radius: 4px; background: var(--chip); color: var(--muted); }
+  .chip.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+  .chip.bad { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+  .gate { margin-top: 6px; padding: 6px 8px; border-left: 3px solid var(--warn); background: var(--chip); border-radius: 4px; font-size: 12px; }
+  .gate code { font-size: 11px; }
+  .empty { color: var(--muted); font-size: 12px; padding: 4px 2px; }
+  dialog { width: min(900px, 94vw); max-height: 88vh; border: 1px solid var(--line); border-radius: 10px; padding: 0; background: var(--panel); color: var(--ink); }
+  dialog::backdrop { background: rgb(0 0 0 / .35); }
+  .dhead { position: sticky; top: 0; background: var(--panel); padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; }
+  .dhead h3 { margin: 0; font-size: 16px; flex: 1; }
+  .dhead button { border: 1px solid var(--line); background: var(--chip); color: var(--ink); border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+  .dbody { padding: 8px 18px 18px; }
+  details { border-bottom: 1px solid var(--line); padding: 6px 0; }
+  summary { cursor: pointer; }
+  summary .p { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  summary .s { color: var(--muted); }
+  pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: var(--chip); padding: 10px; border-radius: 6px; }
+  .err { padding: 20px; color: var(--bad); }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name">Factory</h1><span class="repo" id="repo"></span>
+  <div class="totals" id="totals"></div>
+</header>
+<main class="board" id="board"><div class="empty">Loading…</div></main>
+<dialog id="detail"><div class="dhead"><h3 id="dtitle"></h3><button id="dclose" type="button">Close</button></div><div class="dbody" id="dbody"></div></dialog>
+<script>
+(function () {
+  'use strict';
+  var WEEK = 7 * 86400000;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function age(iso, now) {
+    var m = Math.max(0, Math.round((now - Date.parse(iso)) / 60000));
+    if (m < 60) return m + 'm';
+    if (m < 2880) return Math.round(m / 60) + 'h';
+    return Math.round(m / 1440) + 'd';
+  }
+  function money(n) { return '$' + (Number(n) || 0).toFixed(2); }
+  function prUrl(repo, pr) { return repo ? 'https://github.com/' + repo + '/pull/' + pr : '#'; }
+  function issueUrl(repo, n) { return repo ? 'https://github.com/' + repo + '/issues/' + n : '#'; }
+  function latestSummary(job) {
+    var files = job.files || [];
+    for (var i = files.length - 1; i >= 0; i--) if (files[i].summary) return files[i].summary;
+    return '';
+  }
+
+  /** One chip per command or review file in each round, green or red from its summary line. */
+  function roundChips(job) {
+    var rounds = {};
+    (job.files || []).forEach(function (f) {
+      var m = /^round-(\d+)\/(.+)\.md$/.exec(f.path);
+      if (!m) return;
+      (rounds[m[1]] = rounds[m[1]] || []).push({ name: m[2], pass: f.pass });
+    });
+    var keys = Object.keys(rounds).sort(function (a, b) { return a - b; });
+    if (!keys.length) return '';
+    return '<div class="rounds">' + keys.map(function (r) {
+      return rounds[r].map(function (c) {
+        var cls = c.pass === true ? 'ok' : c.pass === false ? 'bad' : '';
+        return '<span class="chip ' + cls + '" title="round ' + r + ': ' + esc(c.name) + '">R' + r + ' ' + esc(c.name) + '</span>';
+      }).join('');
+    }).join('') + '</div>';
+  }
+
+  function card(job, bp, now, opts) {
+    var risk = job.risk ? '<span class="risk-' + esc(job.risk) + '">' + esc(job.risk) + '</span>' : '';
+    var surfaces = (job.surfaces || []).map(function (s) { return '<span class="pill">' + esc(s) + '</span>'; }).join(' ');
+    var pr = job.pr ? '<a href="' + prUrl(bp.repository, job.pr) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">PR #' + job.pr + '</a>' : '';
+    var gate = '';
+    if (opts && opts.waiting && job.waiting) {
+      var g = null;
+      (bp.stages || []).forEach(function (s) { if (s.name === job.waiting.stage) (s.gates || []).forEach(function (x) { if (x.name === job.waiting.gate) g = x; }); });
+      gate = '<div class="gate"><b>' + esc(job.waiting.gate) + '</b> at ' + esc(job.waiting.stage) + ', waiting ' + age(job.waiting.since, now) +
+        (g && g.prompt ? '<div>' + esc(g.prompt) + '</div>' : '') +
+        (job.waiting.reason ? '<div>' + esc(job.waiting.reason) + '</div>' : '') +
+        '<div>Reply: ' + (job.waiting.accepts || []).map(function (a) { return '<code>' + esc(a) + '</code>'; }).join(', ') + '</div></div>';
+    }
+    return '<div class="card" tabindex="0" data-job="' + esc(job.id) + '">' +
+      '<div class="t"><a href="' + issueUrl(bp.repository, job.issue) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">#' + job.issue + '</a> ' + esc(job.title) + '</div>' +
+      '<div class="meta">' + [pr, risk, surfaces, 'round ' + job.round, money(job.cost && job.cost.usd), age(job.createdAt, now)].filter(Boolean).join(' · ') + '</div>' +
+      gate + roundChips(job) +
+      '<div class="sum">' + esc(latestSummary(job)) + '</div></div>';
+  }
+
+  function column(title, jobs, bp, now, opts) {
+    var sub = opts && opts.sub ? ' <span class="sub">' + esc(opts.sub) + '</span>' : '';
+    return '<section class="col' + (opts && opts.special ? ' special' : '') + '" data-col="' + esc(title) + '"><h2><span>' + esc(title) + sub + '</span><span class="n">' + jobs.length + '</span></h2>' +
+      (jobs.length ? jobs.map(function (j) { return card(j, bp, now, opts); }).join('') : '<div class="empty">—</div>') + '</section>';
+  }
+
+  /** Render the board. Pure: blueprint.json + jobs.json in, HTML out. */
+  function render(bp, data, now) {
+    now = now || Date.now();
+    var jobs = (data && data.jobs) || [];
+    var cols = [];
+    var waiting = jobs.filter(function (j) { return j.status === 'waiting'; });
+    cols.push(column('Waiting on you', waiting, bp, now, { waiting: true, special: true }));
+    (bp.stages || []).forEach(function (s) {
+      var here = jobs.filter(function (j) { return j.status === 'running' && j.stage === s.name; });
+      cols.push(column(s.displayName || s.name, here, bp, now, { sub: s.agent === false ? 'runtime' : s.worker }));
+    });
+    var merged = jobs.filter(function (j) { return j.status === 'merged'; });
+    var rejected = jobs.filter(function (j) { return j.status === 'rejected' || j.status === 'failed'; });
+    cols.push(column('Merged', merged, bp, now, { special: true }));
+    cols.push(column('Rejected', rejected, bp, now, { special: true }));
+    return cols.join('');
+  }
+
+  function totals(data, now) {
+    var jobs = (data && data.jobs) || [];
+    var week = jobs.filter(function (j) { return now - Date.parse(j.updatedAt || j.createdAt) < WEEK; });
+    var cost = week.reduce(function (a, j) { return a + ((j.cost && j.cost.usd) || 0); }, 0);
+    var t = [
+      ['running', jobs.filter(function (j) { return j.status === 'running'; }).length],
+      ['waiting', jobs.filter(function (j) { return j.status === 'waiting'; }).length],
+      ['merged this week', jobs.filter(function (j) { return j.status === 'merged' && j.endedAt && now - Date.parse(j.endedAt) < WEEK; }).length],
+      ['cost this week', money(cost)]
+    ];
+    return t.map(function (x) { return '<div class="total"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>'; }).join('');
+  }
+
+  var api = { render: render, totals: totals, esc: esc };
+  if (typeof window !== 'undefined') window.FactoryBoard = api;
+  if (typeof document === 'undefined' || !document.getElementById('board')) return;
+
+  var state = { bp: null, data: null };
+  function get(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) { if (!r.ok) throw new Error(url + ': ' + r.status); return r; });
+  }
+  function draw() {
+    var now = Date.now();
+    document.getElementById('name').textContent = state.bp.name || 'Factory';
+    document.getElementById('repo').textContent = state.bp.repository || '';
+    document.title = (state.bp.name || 'Factory') + ' · ' + ((state.data.jobs || []).filter(function (j) { return j.status === 'waiting'; }).length) + ' waiting';
+    document.getElementById('totals').innerHTML = totals(state.data, now);
+    document.getElementById('board').innerHTML = render(state.bp, state.data, now);
+  }
+  function refresh() {
+    Promise.all([get('state/blueprint.json').then(function (r) { return r.json(); }), get('state/jobs.json').then(function (r) { return r.json(); })])
+      .then(function (x) { state.bp = x[0]; state.data = x[1]; draw(); })
+      .catch(function (e) { document.getElementById('board').innerHTML = '<div class="err">Cannot read factory state (' + esc(e.message) + '). Serve this folder with <code>npx factory-kit serve</code>.</div>'; });
+  }
+  function openJob(id) {
+    var job = (state.data.jobs || []).filter(function (j) { return j.id === id; })[0];
+    if (!job) return;
+    document.getElementById('dtitle').textContent = '#' + job.issue + ' ' + job.title + ' (' + job.id + ')';
+    var body = document.getElementById('dbody');
+    body.innerHTML = (job.files || []).map(function (f, i) {
+      return '<details data-i="' + i + '"><summary><span class="p">' + esc(f.path) + '</span> <span class="s">' + esc(f.summary) + '</span></summary><pre>Loading…</pre></details>';
+    }).join('') || '<div class="empty">No files yet.</div>';
+    body.querySelectorAll('details').forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (!d.open || d.dataset.loaded) return;
+        var f = job.files[Number(d.dataset.i)];
+        get('jobs/' + encodeURIComponent(job.id) + '/' + f.path.split('/').map(encodeURIComponent).join('/')).then(function (r) { return r.text(); })
+          .then(function (t) { d.querySelector('pre').textContent = t; d.dataset.loaded = '1'; })
+          .catch(function (e) { d.querySelector('pre').textContent = e.message; });
+      });
+    });
+    document.getElementById('detail').showModal();
+  }
+  document.getElementById('board').addEventListener('click', function (e) {
+    var c = e.target.closest('.card'); if (c) openJob(c.dataset.job);
+  });
+  document.getElementById('board').addEventListener('keydown', function (e) {
+    var c = e.target.closest('.card'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openJob(c.dataset.job); }
+  });
+  document.getElementById('dclose').addEventListener('click', function () { document.getElementById('detail').close(); });
+  refresh();
+  setInterval(refresh, 5000);
+})();
+</script>
+</body>
+</html>

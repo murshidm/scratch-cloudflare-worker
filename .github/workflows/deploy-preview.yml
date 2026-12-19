@@ -1,0 +1,40 @@
+# Installed by factory-kit (Cloudflare profile, cf CLI, preview option: previews).
+# The factory dispatches this workflow and reads output.json. CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID live
+# only in the `preview` Environment's secrets, scoped to preview resources.
+name: deploy-preview
+run-name: deploy-preview ${{ inputs.run_id_tag }}
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { required: true, type: string }
+      run_id_tag: { required: true, type: string }
+permissions:
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: preview
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ inputs.ref }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      # A preview name per job branch: lowercase letters, digits and dashes, starting with a letter.
+      - id: name
+        env: { REF: "${{ inputs.ref }}" }
+        run: echo "name=$(echo "fk-${REF#factory/}" | tr 'A-Z' 'a-z' | tr -c 'a-z0-9-\n' '-' | cut -c1-40 | sed 's/-*$//')" >> "$GITHUB_OUTPUT"
+      - id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PREVIEW_NAME: ${{ steps.name.outputs.name }}
+        run: |
+          out="$(npx cf previews deploy --preview-name "$PREVIEW_NAME" 2>&1 | tee /dev/stderr)"
+          url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev[^[:space:]]*' | tail -n1)"
+          if [ -z "$url" ]; then url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9./-]+' | grep -v 'dash.cloudflare.com' | tail -n1)"; fi
+          if [ -z "$url" ]; then echo "no preview URL found in the cf output" >&2; exit 1; fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - run: echo '{"preview_url":"${{ steps.deploy.outputs.url }}"}' > output.json
+      - uses: actions/upload-artifact@v4
+        with: { name: factory-output, path: output.json }
