@@ -1,6 +1,0 @@
-{
-  "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "scratch-cloudflare-worker",
-  "main": "src/index.js",
-  "compatibility_date": "2026-12-19"
-}
