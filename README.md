@@ -9,7 +9,7 @@ Minimal Cloudflare Worker used to validate the Factory Kit. Temporary test proje
 ```bash
 npm install
 npm install --global cf   # Cloudflare CLI
-npm run dev        # cf dev
+npm run dev        # cf dev, http://localhost:5173
 ```
 
 ## Test and build
@@ -33,10 +33,9 @@ Never commit credentials; `.env` and `.dev.vars` are git-ignored.
 ## Cleanup
 ```bash
 npm run cleanup      # cf workers delete scratch-cloudflare-worker
-cf workers deployments list scratch-cloudflare-worker   # should report the Worker is gone
+cf workers deployments list --worker scratch-cloudflare-worker   # should report the Worker is gone
 ```
 
-## Tooling note
-This project uses the Cloudflare CLI (`cf`) with `cloudflare.config.ts`. For plain Workers,
-`cf dev/build/deploy` delegate bundling to Wrangler, so `wrangler` stays as a local devDependency
-only (it is not used directly and is not installed globally).
+## Tooling
+Vite + the Cloudflare Vite plugin (v2) for build and local dev, `cf` (Cloudflare CLI) for everything
+Cloudflare. Configuration lives in `cloudflare.config.ts`.
