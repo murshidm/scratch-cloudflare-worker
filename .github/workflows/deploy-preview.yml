@@ -35,7 +35,7 @@ jobs:
           printf '%s\n' "$out"
           if [ "$status" -ne 0 ]; then exit "$status"; fi
           # Only a workers.dev URL counts: error output carries cloudflare.com links that are not the preview.
-# Prefer the stable per-branch alias in preview_urls over the per-deployment URL.
+          # Prefer the stable per-branch alias in preview_urls over the per-deployment URL.
           url="$(printf '%s\n' "$out" | grep -A1 '"preview_urls"' | grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' | head -n1 || true)"
           if [ -z "$url" ]; then url="$(printf '%s\n' "$out" | grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' | tail -n1 || true)"; fi
           if [ -z "$url" ]; then echo "no workers.dev preview URL found in the cf output" >&2; exit 1; fi
